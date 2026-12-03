@@ -51,6 +51,11 @@ async function main() {
     }
     await verifyCommandSurface(environment);
 
+    const baselinePlugins = parseJsonResult(
+      await runClaude(["plugin", "list", "--json"], environment),
+    );
+    assertClaudeBuiltinBaseline(baselinePlugins);
+
     await runClaude(
       ["plugin", "marketplace", "add", fixture.root, "--scope", "user"],
       environment,
@@ -81,13 +86,12 @@ async function main() {
     const plugins = parseJsonResult(
       await runClaude(["plugin", "list", "--json"], environment),
     );
-    assertExactPluginSequence(
-      plugins.map(({ id }) => id),
+    const installedPlugins = assertClaudePluginInventory(
+      baselinePlugins,
+      plugins,
       pluginNames.map((pluginName) => `${pluginName}@axiom`),
-      "Claude installed plugin IDs",
     );
-    assert.equal(plugins.length, pluginNames.length);
-    for (const plugin of plugins) {
+    for (const plugin of installedPlugins) {
       const pluginName = plugin.id.replace(/@axiom$/u, "");
       const metadata = metadataByName.get(pluginName);
       if (!metadata) {
@@ -147,6 +151,53 @@ async function main() {
       : "";
     throw new Error(`${errorMessage(error)}${stateFailure}${retained}`);
   }
+}
+
+export function assertClaudeBuiltinBaseline(plugins) {
+  assert.ok(
+    Array.isArray(plugins),
+    "Claude built-in baseline must be an array.",
+  );
+  const ids = new Set();
+  for (const plugin of plugins) {
+    assert.ok(
+      plugin !== null && typeof plugin === "object" && !Array.isArray(plugin),
+      "Claude built-in baseline must contain plugin records.",
+    );
+    assert.match(plugin.id, /^cc-plugin-[a-z0-9-]+@builtin$/u);
+    assert.ok(!ids.has(plugin.id), `Duplicate built-in plugin ${plugin.id}.`);
+    ids.add(plugin.id);
+    assert.ok(typeof plugin.version === "string" && plugin.version !== "");
+    assert.equal(plugin.scope, "user");
+    assert.equal(plugin.enabled, true);
+    if (Object.hasOwn(plugin, "hasUserConfig")) {
+      assert.equal(plugin.hasUserConfig, true);
+    }
+    assert.ok(!Object.hasOwn(plugin, "installPath"));
+  }
+  return ids;
+}
+
+export function assertClaudePluginInventory(baseline, plugins, expectedIds) {
+  const ids = assertClaudeBuiltinBaseline(baseline);
+  assert.ok(
+    Array.isArray(plugins),
+    "Claude plugin inventory must be an array.",
+  );
+  const retainedBaseline = plugins.filter(({ id }) => ids.has(id));
+  assert.deepEqual(
+    retainedBaseline,
+    baseline,
+    "Claude built-in baseline changed.",
+  );
+  const installed = plugins.filter(({ id }) => !ids.has(id));
+  assertExactPluginSequence(
+    installed.map(({ id }) => id),
+    expectedIds,
+    "Claude installed plugin IDs",
+  );
+  assert.equal(installed.length, expectedIds.length);
+  return installed;
 }
 
 async function verifyCommandSurface(environment) {

@@ -31,6 +31,10 @@ import {
   snapshotCodexRealState,
   validateFixtureRelativePath,
 } from "./lib/marketplace-smoke-fixture.mjs";
+import {
+  assertClaudeBuiltinBaseline,
+  assertClaudePluginInventory,
+} from "./smoke-claude-marketplace.mjs";
 
 const execFileAsync = promisify(execFile);
 const PLUGIN_NAME = "sample-plugin";
@@ -81,6 +85,77 @@ const PLUGIN = {
     },
   },
 };
+
+const CLAUDE_BUILTIN = {
+  id: "cc-plugin-agents-md@builtin",
+  version: "unknown",
+  scope: "user",
+  enabled: true,
+  hasUserConfig: true,
+};
+
+test("Claude inventories accept only an unchanged built-in baseline and exact installs", () => {
+  const installed = [{ id: "sample-plugin@axiom" }];
+  const builtinWithoutUserConfig = {
+    id: "cc-plugin-privacy@builtin",
+    version: "unknown",
+    scope: "user",
+    enabled: true,
+  };
+  const expectedIds = ["sample-plugin@axiom"];
+  assert.deepEqual(
+    assertClaudePluginInventory([], installed, expectedIds),
+    installed,
+  );
+  assert.deepEqual(
+    assertClaudePluginInventory(
+      [CLAUDE_BUILTIN, builtinWithoutUserConfig],
+      [...installed, CLAUDE_BUILTIN, builtinWithoutUserConfig],
+      expectedIds,
+    ),
+    installed,
+  );
+});
+
+test("Claude rejects unexpected and invalid baseline entries", () => {
+  for (const plugin of [
+    null,
+    { ...CLAUDE_BUILTIN, id: "sample-plugin@axiom" },
+    { ...CLAUDE_BUILTIN, id: "sample-plugin@builtin" },
+    { ...CLAUDE_BUILTIN, installPath: "/unexpected/install" },
+    { ...CLAUDE_BUILTIN, enabled: false },
+    { ...CLAUDE_BUILTIN, scope: "project" },
+    { ...CLAUDE_BUILTIN, version: "" },
+    { ...CLAUDE_BUILTIN, hasUserConfig: false },
+  ]) {
+    assert.throws(() => assertClaudeBuiltinBaseline([plugin]));
+  }
+  assert.throws(() =>
+    assertClaudeBuiltinBaseline([CLAUDE_BUILTIN, CLAUDE_BUILTIN]),
+  );
+});
+
+test("Claude rejects changes to the baseline and unexpected installed plugins", () => {
+  const installed = { id: "sample-plugin@axiom" };
+  const expectedIds = [installed.id];
+  for (const plugins of [
+    [installed],
+    [installed, { ...CLAUDE_BUILTIN, enabled: false }],
+    [installed, CLAUDE_BUILTIN, CLAUDE_BUILTIN],
+    [
+      installed,
+      CLAUDE_BUILTIN,
+      { ...CLAUDE_BUILTIN, id: "cc-plugin-unexpected@builtin" },
+    ],
+    [installed, CLAUDE_BUILTIN, { id: "unexpected@external" }],
+    [CLAUDE_BUILTIN],
+    [installed, installed, CLAUDE_BUILTIN],
+  ]) {
+    assert.throws(() =>
+      assertClaudePluginInventory([CLAUDE_BUILTIN], plugins, expectedIds),
+    );
+  }
+});
 
 test("fixture selection includes tracked and generated files but ignores scratch", async (t) => {
   const root = await createGitFixture(t);
