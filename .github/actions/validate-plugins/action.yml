@@ -2,7 +2,7 @@ name: Validate Plugins
 description: Local wrapper for the pinned upstream validate-plugins action.
 
 # Upstream scripts are vendored from
-# anthropics/claude-plugins-community/.github/actions/validate-plugins@456db8779f3333f235c86169cc40b45457407a87
+# anthropics/claude-plugins-community/.github/actions/validate-plugins@0e5d6c4c598f7e2d8d8086874e07964b1c49fde8
 # The bump workflow updates this reference and the vendored upstream directory
 # together.
 #
