@@ -127,7 +127,7 @@ repos:
   # hook is pinned to the SHA for v0.23.2, the latest tag (this project ships
   # NO GitHub releases; tags are the only source).
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: d4df4cec471ce155946474590d7b95920f623ccb # frozen: v0.24.2
+    rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3 # frozen: v0.25.0
     hooks:
       - id: markdownlint-cli2
         args: [--fix]
@@ -146,7 +146,7 @@ repos:
 
   # Shell script linting for workflow scripts and future automation.
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: 745eface02aef23e168a8afb6b5737818efbea95 # frozen: v0.11.0.1
+    rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda # frozen: v0.12.0.1
     hooks:
       - id: shellcheck
         exclude: ^\.github/actions/validate-plugins/upstream/
